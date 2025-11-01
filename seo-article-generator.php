@@ -94,44 +94,24 @@ class SEO_Article_Generator {
 	 * Attivazione plugin
 	 */
 	public function activate() {
-		// Avvia output buffering per catturare output indesiderato
-		ob_start();
+		// Carica dipendenze necessarie
+		require_once SAG_PLUGIN_DIR . 'includes/functions.php';
+		require_once SAG_PLUGIN_DIR . 'includes/class-database.php';
 
-		try {
-			// Assicurati che le dipendenze siano caricate
-			if ( ! class_exists( 'SAG_Database' ) ) {
-				require_once SAG_PLUGIN_DIR . 'includes/functions.php';
-				require_once SAG_PLUGIN_DIR . 'includes/class-database.php';
-			}
+		// Crea tabelle database
+		$database = new SAG_Database();
+		$database->create_tables();
 
-			// Crea tabelle database
-			$database = new SAG_Database();
-			$database->create_tables();
+		// Imposta versione
+		update_option( 'sag_version', SAG_VERSION );
 
-			// NON eseguire analisi Business DNA durante attivazione
-			// Verrà fatta automaticamente al primo accesso alle impostazioni
-			// Questo evita problemi se l'API non è ancora configurata
-
-			// Imposta versione
-			update_option( 'sag_version', SAG_VERSION );
-
-			// Imposta flag prima attivazione
-			if ( ! get_option( 'sag_first_activation' ) ) {
-				update_option( 'sag_first_activation', current_time( 'mysql' ) );
-			}
-
-			// Flush rewrite rules
-			flush_rewrite_rules();
-
-		} catch ( Exception $e ) {
-			// Log errore se debug attivo
-			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-				error_log( 'SAG Activation Error: ' . $e->getMessage() );
-			}
+		// Imposta flag prima attivazione
+		if ( ! get_option( 'sag_first_activation' ) ) {
+			update_option( 'sag_first_activation', current_time( 'mysql' ) );
 		}
 
-		// Pulisci output buffer
-		ob_end_clean();
+		// Flush rewrite rules
+		flush_rewrite_rules();
 	}
 
 	/**
@@ -240,15 +220,27 @@ class SEO_Article_Generator {
 
 		// Controlla se la tabella principale esiste
 		$table_name = $wpdb->prefix . 'sag_generated_articles';
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
+
+		// Usa query diretta senza prepare per evitare problemi
+		$table_exists = $wpdb->get_var( "SHOW TABLES LIKE '{$table_name}'" ) === $table_name;
 
 		// Se non esiste, crea tutte le tabelle
 		if ( ! $table_exists ) {
+			// Carica dipendenze se necessario
+			if ( ! class_exists( 'SAG_Database' ) ) {
+				require_once SAG_PLUGIN_DIR . 'includes/class-database.php';
+			}
+
 			$database = new SAG_Database();
 			$database->create_tables();
 
 			// Imposta versione
 			update_option( 'sag_version', SAG_VERSION );
+
+			// Aggiungi admin notice di successo
+			add_action( 'admin_notices', function() {
+				echo '<div class="notice notice-success is-dismissible"><p><strong>SEO Article Generator:</strong> Tabelle database create con successo!</p></div>';
+			} );
 		}
 	}
 

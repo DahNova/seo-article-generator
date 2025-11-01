@@ -51,7 +51,7 @@ if ( isset( $_POST['sag_import_rankmath'] ) && check_admin_referer( 'sag_import_
 	}
 }
 
-// Salva impostazioni
+// Salva impostazioni (con redirect per proper feedback)
 if ( isset( $_POST['sag_save_settings'] ) && check_admin_referer( 'sag_save_settings', 'sag_settings_nonce' ) ) {
 	$settings = array(
 		'openrouter_api_key' => sanitize_text_field( $_POST['openrouter_api_key'] ),
@@ -71,12 +71,27 @@ if ( isset( $_POST['sag_save_settings'] ) && check_admin_referer( 'sag_save_sett
 		update_option( 'sag_gsc_site_url', esc_url_raw( $_POST['gsc_site_url'] ) );
 	}
 
-	// Valida API key
+	// Valida e salva API key
 	if ( ! empty( $settings['openrouter_api_key'] ) && ! sag_validate_api_key( $settings['openrouter_api_key'] ) ) {
-		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'API Key non valida. Deve iniziare con "sk-or-"', 'seo-article-generator' ) . '</p></div>';
+		// API key non valida
+		$redirect_url = add_query_arg( 'settings-updated', 'error', admin_url( 'admin.php?page=sag-settings' ) );
 	} else {
+		// Salva impostazioni
 		update_option( 'sag_settings', $settings );
+		$redirect_url = add_query_arg( 'settings-updated', 'success', admin_url( 'admin.php?page=sag-settings' ) );
+	}
+
+	// Redirect per evitare re-submission
+	wp_safe_redirect( $redirect_url );
+	exit;
+}
+
+// Mostra notice basata su query param
+if ( isset( $_GET['settings-updated'] ) ) {
+	if ( 'success' === $_GET['settings-updated'] ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Impostazioni salvate con successo!', 'seo-article-generator' ) . '</p></div>';
+	} elseif ( 'error' === $_GET['settings-updated'] ) {
+		echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'API Key non valida. Deve iniziare con "sk-or-"', 'seo-article-generator' ) . '</p></div>';
 	}
 }
 
