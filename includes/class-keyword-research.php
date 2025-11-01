@@ -415,13 +415,25 @@ Rispondi in formato JSON:
 			FROM {$keywords_table}"
 		);
 
+		// Se la query fallisce o la tabella non esiste, ritorna valori default
+		if ( ! $stats ) {
+			return array(
+				'total_keywords'    => 0,
+				'used_keywords'     => 0,
+				'unused_keywords'   => 0,
+				'avg_search_volume' => 0,
+				'avg_difficulty'    => 0,
+				'avg_cpc'           => 0.0,
+			);
+		}
+
 		return array(
-			'total_keywords'    => (int) $stats->total_keywords,
-			'used_keywords'     => (int) $stats->used_keywords,
-			'unused_keywords'   => (int) $stats->unused_keywords,
-			'avg_search_volume' => (int) $stats->avg_search_volume,
-			'avg_difficulty'    => (int) $stats->avg_difficulty,
-			'avg_cpc'           => (float) $stats->avg_cpc,
+			'total_keywords'    => (int) ( $stats->total_keywords ?? 0 ),
+			'used_keywords'     => (int) ( $stats->used_keywords ?? 0 ),
+			'unused_keywords'   => (int) ( $stats->unused_keywords ?? 0 ),
+			'avg_search_volume' => (int) ( $stats->avg_search_volume ?? 0 ),
+			'avg_difficulty'    => (int) ( $stats->avg_difficulty ?? 0 ),
+			'avg_cpc'           => (float) ( $stats->avg_cpc ?? 0.0 ),
 		);
 	}
 

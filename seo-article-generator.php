@@ -94,19 +94,44 @@ class SEO_Article_Generator {
 	 * Attivazione plugin
 	 */
 	public function activate() {
-		// Crea tabelle database
-		$database = new SAG_Database();
-		$database->create_tables();
+		// Avvia output buffering per catturare output indesiderato
+		ob_start();
 
-		// Esegui analisi Business DNA iniziale
-		$business_dna = new SAG_Business_DNA();
-		$business_dna->initial_analysis();
+		try {
+			// Assicurati che le dipendenze siano caricate
+			if ( ! class_exists( 'SAG_Database' ) ) {
+				require_once SAG_PLUGIN_DIR . 'includes/functions.php';
+				require_once SAG_PLUGIN_DIR . 'includes/class-database.php';
+			}
 
-		// Imposta versione
-		update_option( 'sag_version', SAG_VERSION );
+			// Crea tabelle database
+			$database = new SAG_Database();
+			$database->create_tables();
 
-		// Flush rewrite rules
-		flush_rewrite_rules();
+			// NON eseguire analisi Business DNA durante attivazione
+			// Verrà fatta automaticamente al primo accesso alle impostazioni
+			// Questo evita problemi se l'API non è ancora configurata
+
+			// Imposta versione
+			update_option( 'sag_version', SAG_VERSION );
+
+			// Imposta flag prima attivazione
+			if ( ! get_option( 'sag_first_activation' ) ) {
+				update_option( 'sag_first_activation', current_time( 'mysql' ) );
+			}
+
+			// Flush rewrite rules
+			flush_rewrite_rules();
+
+		} catch ( Exception $e ) {
+			// Log errore se debug attivo
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log( 'SAG Activation Error: ' . $e->getMessage() );
+			}
+		}
+
+		// Pulisci output buffer
+		ob_end_clean();
 	}
 
 	/**
@@ -124,6 +149,9 @@ class SEO_Article_Generator {
 	 * Inizializza plugin
 	 */
 	public function init() {
+		// Verifica e crea tabelle se non esistono (safety check)
+		$this->check_and_create_tables();
+
 		// Inizializza admin menu se in admin
 		if ( is_admin() ) {
 			SAG_Admin_Menu::get_instance();
@@ -202,6 +230,26 @@ class SEO_Article_Generator {
 		$results = $scheduler->refresh_trending_topics();
 
 		sag_log_error( 'Topic trending aggiornati', $results );
+	}
+
+	/**
+	 * Verifica e crea tabelle se non esistono
+	 */
+	private function check_and_create_tables() {
+		global $wpdb;
+
+		// Controlla se la tabella principale esiste
+		$table_name = $wpdb->prefix . 'sag_generated_articles';
+		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) === $table_name;
+
+		// Se non esiste, crea tutte le tabelle
+		if ( ! $table_exists ) {
+			$database = new SAG_Database();
+			$database->create_tables();
+
+			// Imposta versione
+			update_option( 'sag_version', SAG_VERSION );
+		}
 	}
 
 	/**
